@@ -1,7 +1,7 @@
 {
   "at": "2026-11-12T03:39:49.867Z",
   "files": {
-    "contracts/schemas/qa.schema.json": "d9757da86a96a6629cd4393bf8972f1d2a58e690ff31b782e17dd6e6c16063f2",
+    "contracts/schemas/qa-0.3.0-draft.2.json": "d9757da86a96a6629cd4393bf8972f1d2a58e690ff31b782e17dd6e6c16063f2",
     "contracts/agent-protocol/0.1.0-draft.1/openapi.json": "8c25e3c853f3b8d24003464d2ddc55a20675b7ac3f741a46c238a50ce4149490",
     "contracts/agent-protocol/pin.json": "4d4252b7fce989e03b955010aed547ccd8110eee2020d1cfc579b03016804d79",
     "contracts/releases/qa-blueprint-0.1.0-alpha.2.xml": "bc2210abfcdb7de02ae77e51598535da63e2dcd4c501670e5e160aa3fa3bd729",

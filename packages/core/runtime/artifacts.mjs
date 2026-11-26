@@ -11,6 +11,9 @@ export function createRunArtifacts({ adapter, dir, containsSecrets, recordCleanu
         snapshot: (from = 0) => frozenSnapshot(manifest.slice(from)),
         capture: evidence.capture,
         suppress: evidence.suppress,
-        collectObservation: (observation, nodeId, signal) => saveObservation(observation, nodeId, dir, manifest, signal),
+        collectObservation: (observation, nodeId, signal) => {
+            if (observation?.reason === 'SENSITIVE_CAPTURE') evidence.suppress();
+            return saveObservation(observation, nodeId, dir, manifest, signal);
+        },
     });
 }

@@ -1,5 +1,5 @@
 {
-  "contracts/schemas/qa.schema.json": "d9757da86a96a6629cd4393bf8972f1d2a58e690ff31b782e17dd6e6c16063f2",
+  "contracts/schemas/qa-0.3.0-draft.2.json": "d9757da86a96a6629cd4393bf8972f1d2a58e690ff31b782e17dd6e6c16063f2",
   "contracts/schemas/qa-authoring.schema.json": "8f156fb6efcb97b9ab890b78ed38c5a0beb2830bd1389fab80a10b4e6c96d226",
   "contracts/agent-protocol/0.1.0-draft.1/openapi.json": "8c25e3c853f3b8d24003464d2ddc55a20675b7ac3f741a46c238a50ce4149490",
   "contracts/agent-protocol/pin.json": "4d4252b7fce989e03b955010aed547ccd8110eee2020d1cfc579b03016804d79",

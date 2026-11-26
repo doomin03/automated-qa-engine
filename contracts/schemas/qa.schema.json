@@ -857,6 +857,66 @@
                     "additionalProperties": false
                   },
                   "action": {
+                    "const": "manualReview"
+                  },
+                  "params": {
+                    "type": "object",
+                    "properties": {
+                      "reason": {
+                        "enum": [
+                          "visualJudgment",
+                          "missingEvidence",
+                          "unknownUnit"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "id",
+                  "type",
+                  "action",
+                  "params"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,127}$"
+                  },
+                  "type": {
+                    "const": "assertion"
+                  },
+                  "timeoutMs": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 300000
+                  },
+                  "retry": {
+                    "type": "object",
+                    "properties": {
+                      "maxRetries": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 3
+                      },
+                      "allowSideEffects": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "maxRetries"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "action": {
                     "const": "assertImage"
                   },
                   "params": {
@@ -1717,7 +1777,14 @@
           ]
         },
         "profile": {
-          "$ref": "#/definitions/captureProfile"
+          "oneOf": [
+            {
+              "$ref": "#/definitions/captureProfile"
+            },
+            {
+              "$ref": "#/definitions/nativeCaptureProfile"
+            }
+          ]
         }
       },
       "required": [
@@ -2656,7 +2723,14 @@
           "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,127}$"
         },
         "profile": {
-          "$ref": "#/definitions/captureProfile"
+          "oneOf": [
+            {
+              "$ref": "#/definitions/captureProfile"
+            },
+            {
+              "$ref": "#/definitions/nativeCaptureProfile"
+            }
+          ]
         },
         "images": {
           "type": "array",
@@ -2712,6 +2786,36 @@
                     "additionalProperties": false
                   }
                 ]
+              },
+              "stability": {
+                "type": "object",
+                "properties": {
+                  "intervalMs": {
+                    "type": "integer",
+                    "minimum": 16,
+                    "maximum": 2000
+                  },
+                  "maxSamples": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 12
+                  },
+                  "channelTolerance": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "maxDiffRatio": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                },
+                "required": [
+                  "intervalMs",
+                  "maxSamples"
+                ],
+                "additionalProperties": false
               },
               "threshold": {
                 "type": "object",
@@ -2798,6 +2902,12 @@
                   "sha256"
                 ],
                 "additionalProperties": false
+              },
+              "unit": {
+                "enum": [
+                  "CSSpx",
+                  "driverUnit"
+                ]
               }
             },
             "required": [
@@ -3743,6 +3853,66 @@
                       }
                     },
                     "required": [],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "id",
+                  "type",
+                  "action",
+                  "params"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,127}$"
+                  },
+                  "type": {
+                    "const": "assertion"
+                  },
+                  "timeoutMs": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 300000
+                  },
+                  "retry": {
+                    "type": "object",
+                    "properties": {
+                      "maxRetries": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 3
+                      },
+                      "allowSideEffects": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "maxRetries"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "action": {
+                    "const": "manualReview"
+                  },
+                  "params": {
+                    "type": "object",
+                    "properties": {
+                      "reason": {
+                        "enum": [
+                          "visualJudgment",
+                          "missingEvidence",
+                          "unknownUnit"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ],
                     "additionalProperties": false
                   }
                 },
@@ -5016,6 +5186,66 @@
                               "additionalProperties": false
                             },
                             "action": {
+                              "const": "manualReview"
+                            },
+                            "params": {
+                              "type": "object",
+                              "properties": {
+                                "reason": {
+                                  "enum": [
+                                    "visualJudgment",
+                                    "missingEvidence",
+                                    "unknownUnit"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "reason"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "type",
+                            "action",
+                            "params"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,127}$"
+                            },
+                            "type": {
+                              "const": "assertion"
+                            },
+                            "timeoutMs": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 300000
+                            },
+                            "retry": {
+                              "type": "object",
+                              "properties": {
+                                "maxRetries": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 3
+                                },
+                                "allowSideEffects": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "maxRetries"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "action": {
                               "const": "assertImage"
                             },
                             "params": {
@@ -5836,6 +6066,66 @@
         "authoringHash",
         "blueprintSnapshotHash",
         "nodes"
+      ],
+      "additionalProperties": false
+    },
+    "nativeCaptureProfile": {
+      "type": "object",
+      "properties": {
+        "platform": {
+          "enum": [
+            "android",
+            "ios"
+          ]
+        },
+        "screenId": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,127}$"
+        },
+        "stateId": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,127}$"
+        },
+        "orientation": {
+          "enum": [
+            "PORTRAIT",
+            "LANDSCAPE"
+          ]
+        },
+        "osVersion": {
+          "type": "string",
+          "pattern": "^[0-9]+(?:[._-][0-9A-Za-z]+){0,7}$",
+          "maxLength": 64
+        },
+        "widthPx": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16384
+        },
+        "heightPx": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16384
+        },
+        "pixelRatio": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 16
+        },
+        "sensitive": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "platform",
+        "screenId",
+        "stateId",
+        "orientation",
+        "osVersion",
+        "widthPx",
+        "heightPx",
+        "pixelRatio",
+        "sensitive"
       ],
       "additionalProperties": false
     }

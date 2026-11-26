@@ -41,12 +41,84 @@ test('real PNG PASS and deliberate FAIL preserve report hashes and three roles',
     const events=(await readFile(join(out.reportDir,'events.jsonl'),'utf8')).trim().split('\n').map(JSON.parse);assert.equal(events.at(-1).outcome,expected);
   }
 });
+test('opt-in capture reports stability separately and keeps the final frame across repeated runs',async t=>{
+  const e=await setup(t);
+  const b=e.blueprint([['assertImage',{reference:'design',image:'screen'}]]);
+  b.references[0].images[0].stability={intervalMs:20,maxSamples:4};
+  for(const [path,outcome] of [['','passed'],['','passed'],['/changed','failed']]){
+    b.target.launchTargets.first=e.origin+path;
+    const out=await e.run(b), [report]=await e.reports(out);
+    assert.equal(out.result.outcome,outcome);
+    assert.equal(report.actual.stability.samples,2);
+    assert.equal(report.actual.stability.diffRatio,0);
+    assert.equal(report.actual.diffRatio===0,outcome==='passed');
+    for(const artifact of out.result.artifacts)assert.equal(digest(await readFile(join(out.reportDir,artifact.path))),artifact.sha256);
+  }
+  const invalid=structuredClone(b);
+  invalid.references[0].images[0].stability.maxSamples=100;
+  assert.throws(()=>compileBlueprint(invalid));
+});
+test('manual review stops execution at its node and records the reason on each new run',async t=>{
+  const e=await setup(t);
+  const b=e.blueprint([['assertVisible',{selector:'input'}],['assertVisible',{selector:'screen'}]]);
+  Object.assign(b.flow.nodes[2],{action:'manualReview',params:{reason:'visualJudgment'}});
+  const ids=new Set();
+  for(let i=0;i<2;i++){
+    const out=await e.run(b);
+    assert.equal(out.result.outcome,'blocked');
+    assert(out.result.unvisitedNodes.includes('check1'));
+    const [report]=await e.reports(out);
+    assert.equal(report.reason,'MANUAL_REQUIRED');
+    assert.equal(report.actual.reason,'visualJudgment');
+    ids.add(out.result.runId);
+  }
+  assert.equal(ids.size,2);
+});
 test('layout bbox/gap/font CSS pixels PASS/FAIL and negative gap',async t=>{
   const e=await setup(t),b=e.blueprint([['assertLayout',{reference:'design',rule:'width'}]]);
   for(const [metric,expected,otherSelectorId] of [['bbox.x',20],['bbox.y',20],['bbox.height',30],['font-size',16],['gap.horizontal',20,'box'],['gap.vertical',-30,'box']]) {
     Object.assign(b.references[0].measurementRules[0],{metric,expected,...(otherSelectorId?{otherSelectorId}:{})});const out=await e.run(b);assert.equal(out.result.outcome,'passed',metric);assert.equal((await e.reports(out))[0].actual,expected);
   }
   b.references[0].measurementRules[0].expected=123;assert.equal((await e.run(b)).result.outcome,'failed');
+});
+test('gap and icon regressions identify independent changes after reconstructing the same screen',async t=>{
+  const e=await setup(t);
+  const gap=e.blueprint([['assertLayout',{reference:'design',rule:'width'}]]);
+  Object.assign(gap.references[0].measurementRules[0],{metric:'gap.horizontal',otherSelectorId:'box',expected:16,tolerance:1});
+  class SpacingAdapter extends PlaywrightAdapter {
+    constructor(left){super();this.left=left;}
+    async performAction(node,ctx){
+      await super.performAction(node,ctx);
+      if(node.action==='launch')await this.page.locator('#box').evaluate((box,left)=>box.style.left=left+'px',this.left);
+    }
+  }
+  for(const [left,outcome] of [[156,'passed'],[156,'passed'],[160,'failed']]){
+    const out=await e.run(gap,{adapter:new SpacingAdapter(left)});
+    assert.equal(out.result.outcome,outcome);
+    const [report]=await e.reports(out);
+    assert.equal(report.expected.unit,'CSSpx');
+    assert.equal(report.actual,left-140);
+  }
+  class MissingIcon extends PlaywrightAdapter {
+    async performAction(node,ctx){
+      await super.performAction(node,ctx);
+      if(node.action==='launch')await this.page.locator('#box').evaluate(box=>box.remove());
+    }
+  }
+  const image=e.blueprint([['assertImage',{reference:'design',image:'screen'}]]);
+  const ref=image.references[0].images[0];
+  const baseline=PNG.sync.read(await readFile(join(e.root,'baseline.png')));
+  const icon=new PNG({width:40,height:30});
+  PNG.bitblt(baseline,icon,160,20,40,30,0,0);
+  const bytes=PNG.sync.write(icon);
+  await writeFile(join(e.root,'icon.png'),bytes);
+  Object.assign(ref,{path:'icon.png',sha256:digest(bytes),region:{x:160,y:20,width:40,height:30},stability:{intervalMs:20,maxSamples:3}});
+  const out=await e.run(image,{adapter:new MissingIcon()});
+  assert.equal(out.result.outcome,'failed');
+  const [report]=await e.reports(out);
+  assert.equal(report.actual.comparedPixels,1200);
+  assert.equal(report.actual.diffRatio,1);
+  assert.equal(report.actual.stability.diffRatio,0);
 });
 test('UX preset observes overlay/offscreen and focus before fill; normal input passes',async t=>{
   const e=await setup(t);assert.equal(listPresets().length,2);

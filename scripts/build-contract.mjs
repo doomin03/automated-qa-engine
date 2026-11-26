@@ -22,7 +22,7 @@ if(process.argv.includes('--check')) {
 }
 console.log(JSON.stringify(metadata));
 console.log(JSON.stringify(xmlMetadata));
-const authoring=renderDocumentAuthoring({engineVersion:pkg.version,executionSchemaBytes:await readFile(new URL('../contracts/schemas/qa.schema.json',import.meta.url))});
+const authoring=renderDocumentAuthoring({engineVersion:pkg.version,executionContractVersion:manifest.contractVersion,executionSchemaBytes:await readFile(new URL('../contracts/schemas/qa.schema.json',import.meta.url))});
 for(const [file,bytes] of [
   ['contracts/schemas/qa-authoring.schema.json',authoring.schema],
   ['contracts/releases/'+authoring.artifact,authoring.bundle],

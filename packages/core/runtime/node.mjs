@@ -20,6 +20,8 @@ export async function executeNode(node, { blueprint, variables, secretInputs, re
                 const equal = variables[node.condition.variable] === node.condition.value;
                 branch = String(node.condition.operator === 'equals' ? equal : !equal);
             }
+            else if (node.action === 'manualReview')
+                await bounded(() => collectObservation({kind:'ux',verdict:'blocked',reason:'MANUAL_REQUIRED',actual:{reason:node.params.reason}},node.id,stepSignal),signal,budget,deadlinePhase);
             else if (node.type === 'assertion')
                 await bounded(async () => collectObservation(await adapter.evaluateAssertion(node, ctx), node.id, stepSignal), signal, budget, deadlinePhase);
             else if (node.type === 'action') {

@@ -41,7 +41,7 @@ function type(s) {
         return s.type;
     throw new Error('Unsupported type schema: ' + JSON.stringify(s));
 }
-Object.assign(names, { captureProfile: 'CaptureProfile', designReference: 'DesignReference', checkPreset: 'CheckPreset', checkReport: 'CheckReport' });
+Object.assign(names, { captureProfile: 'CaptureProfile', nativeCaptureProfile: 'NativeCaptureProfile', designReference: 'DesignReference', checkPreset: 'CheckPreset', checkReport: 'CheckReport' });
 Object.assign(names, { authoringFlow: 'AuthoringFlow', authoring: 'AuthoringDocument', authoringSourceMap: 'AuthoringSourceMap' });
 export function renderTypes(schema) {
     const text = '// Generated from contracts/schemas/qa.schema.json. Runtime schema validation remains authoritative.\n' +

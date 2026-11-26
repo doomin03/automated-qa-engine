@@ -1,6 +1,7 @@
 import { hash } from '../../packages/core/domain/canonical.mjs';
 import { comparePng } from '../../packages/core/images.mjs';
 import { QaError } from '../../packages/core/errors.mjs';
+import { captureStableImage } from './stable-capture.mjs';
 export const CHECK_ACTIONS = ['assertImage', 'assertLayout', 'assertInViewport', 'assertHitTarget', 'assertFocused', 'assertUrl'];
 const observation = (kind, verdict, reason, extra = {}) => ({ kind, verdict, reason, ...extra });
 async function unique(adapter, selector, blueprint) {
@@ -32,6 +33,7 @@ export async function applyReadiness(adapter, blueprint, resources, timeoutMs) {
     await Promise.all(adapter.fontReads);
 }
 export async function observe(adapter, node, ctx) {
+    const deadline = performance.now() + ctx.timeoutMs;
     const { blueprint, resources, timeoutMs, signal, secretInputs } = ctx, p = node.params, profile = blueprint.target.profile;
     const kind = node.action === 'assertImage' ? 'image' : node.action === 'assertLayout' ? 'layout' : 'ux';
     const reference = blueprint.references?.find(r => r.id === p.reference);
@@ -51,13 +53,18 @@ export async function observe(adapter, node, ctx) {
         if (secretInputs.size || await adapter.page.locator('input[type=password]').count())
             return result('blocked', 'SENSITIVE_CAPTURE');
         const image = reference.images.find(i => i.id === p.image), baseline = resources.get(image.path);
-        const actual = await adapter.page.screenshot({ fullPage: false, timeout: timeoutMs, animations: 'allow', caret: 'hide' });
         const r = image.region, crop = r === 'viewport' ? undefined : { x: Math.round(r.x * profile.dpr), y: Math.round(r.y * profile.dpr), width: Math.round((r.x + r.width) * profile.dpr) - Math.round(r.x * profile.dpr), height: Math.round((r.y + r.height) * profile.dpr) - Math.round(r.y * profile.dpr) };
-        const compared = await comparePng(baseline, actual, { channelTolerance: image.threshold.channelTolerance, crop, timeoutMs, signal });
+        const capture = image.stability
+            ? await captureStableImage(adapter.page, image.stability, crop, deadline, signal, secretInputs)
+            : { actual: await adapter.page.screenshot({ fullPage: false, timeout: timeoutMs, animations: 'allow', caret: 'hide' }) };
+        if (capture.blocked) return result('blocked', capture.blocked, capture.stability ? { actual: { stability: capture.stability } } : {});
+        const comparisonBudget = image.stability ? Math.floor(deadline - performance.now()) : timeoutMs;
+        if (comparisonBudget <= 0) return result('blocked', 'CAPTURE_UNSTABLE', { actual: { stability: capture.stability } });
+        const compared = await comparePng(baseline, capture.actual, { channelTolerance: image.threshold.channelTolerance, crop, timeoutMs: comparisonBudget, signal });
         if (compared.blocked)
             return result('blocked', compared.blocked);
         const ratio = compared.changedPixels / compared.comparedPixels;
-        return result(ratio <= image.threshold.maxDiffRatio ? 'passed' : 'failed', ratio <= image.threshold.maxDiffRatio ? 'MATCH' : 'IMAGE_DIFFERENCE', { expected: { maxDiffRatio: image.threshold.maxDiffRatio }, actual: { diffRatio: ratio, changedPixels: compared.changedPixels, comparedPixels: compared.comparedPixels }, tolerance: image.threshold, images: [{ role: 'baseline', bytes: baseline }, { role: 'actual', bytes: compared.actual }, { role: 'diff', bytes: compared.diff }] });
+        return result(ratio <= image.threshold.maxDiffRatio ? 'passed' : 'failed', ratio <= image.threshold.maxDiffRatio ? 'MATCH' : 'IMAGE_DIFFERENCE', { expected: { maxDiffRatio: image.threshold.maxDiffRatio }, actual: { diffRatio: ratio, changedPixels: compared.changedPixels, comparedPixels: compared.comparedPixels, ...(capture.stability ? { stability: capture.stability } : {}) }, tolerance: image.threshold, images: [{ role: 'baseline', bytes: baseline }, { role: 'actual', bytes: compared.actual }, { role: 'diff', bytes: compared.diff }] });
     }
     if (node.action === 'assertUrl')
         return result(adapter.page.url() === p.expected ? 'passed' : 'failed', adapter.page.url() === p.expected ? 'MATCH' : 'URL_DIFFERENCE', { expected: p.expected, actual: secretInputs.size ? '[redacted]' : adapter.page.url() });

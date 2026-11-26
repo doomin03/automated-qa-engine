@@ -6,7 +6,7 @@ export function validateTarget(blueprint) {
     if (b.testCase)
         ensure(b.testCase.platforms.includes(target.platform), 'UNSUPPORTED_CAPABILITY', 'TC does not support target');
     ensure(target.platform !== 'web' || Array.isArray(target.allowedOrigins), 'INVALID_TARGET', 'Web target requires allowedOrigins');
-    ensure(target.platform === 'web' || (!target.profile && !b.references?.length), 'UNSUPPORTED_CAPABILITY', 'Design comparisons currently require web');
+    if (target.profile) ensure((target.profile.platform ?? 'web') === target.platform, 'UNSUPPORTED_CAPABILITY', 'Capture profile must match target platform');
     const origins = (target.platform === 'web' ? target.allowedOrigins : []).map(origin => {
         let url;
         try {

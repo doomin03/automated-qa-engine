@@ -62,3 +62,11 @@ coverage는 매핑한 입력과 경로에 한정한다. 앱 전체 기본 검사
 차이·행동 불일치는 failed, 조건 불일치·미지원은 blocked, browser/수집 장애는 infra_error, 명시 취소는 cancelled다. preflight 거부에는 실행 결과를 꾸며 만들지 않는다. `qa.checkReport/v1`은 nodeId/kind/verdict/reason/referenceHash/profileHash/expected/actual/tolerance/artifactRefs를 저장한다. baseline/actual/diff PNG 역할은 report에서 연결하고 result/events에는 check-report(application/json) 또는 screenshot(image/png)의 상대 파일명/hash/size가 남는다. secret 실행의 URL actual은 redacted다.
 
 관측은 run/step deadline과 signal을 공유하며 report schema를 검증한 뒤 저장한다. worker 종료, durable terminal, 실패 증거 최대 3초·cleanup 최대 5초·terminal observer 최대 1초는 [공개 lifecycle](package-api.md)을 따른다. 동기 무한 점유 custom callback/adapter의 OS 강제 격리는 없다. custom adapter 관측과 QaError.message는 신뢰 경계이므로 비밀을 직접 담지 않아야 한다.
+# alpha.11 개발 후보의 화면 비교
+
+웹 기준 이미지에 `stability: {"intervalMs": 80, "maxSamples": 5}`를 지정하면 같은 영역에서 두 번 연속 안정된 마지막 캡처로 골든을 비교한다. 안정화용 `channelTolerance`와 `maxDiffRatio` 기본값은 0이다. 기준 이미지의 `threshold`가 골든 판정 허용치를 결정한다. 표본 횟수·관측 차이는 check report의 `actual.stability`에 기록한다. 옵션이 없는 문서는 한 번 촬영한다.
+
+앱은 target과 reference에 같은 native profile을 지정한다. `platform`, `osVersion`, `pixelRatio`, `orientation`, `widthPx`, `heightPx`, `screenId`, `stateId`, `sensitive`가 필요하다. 앞의 기기 조건은 동일 Appium 세션에서 대조한다. 화면/상태 ID는 작성자가 선언한다. scale을 제공하지 않는 드라이버는 `PROFILE_UNKNOWN`, 회전 중인 화면은 `ORIENTATION_CHANGED`로 비교를 보류한다. 민감 화면은 이미지 수집을 차단한다.
+
+기기 ROI는 원본 PNG의 정수 픽셀 경계다. 요소 크기와 간격은 `unit: "driverUnit"`으로 같은 플랫폼의 W3C element rect를 비교한다. 수치 보고서에는 원본 rect가 남는다. dp·pt 환산, Flutter 내부 폰트와 앱 빌드 번호의 실측은 미검증이다. `manualReview` assertion에서 `params.reason`으로 `visualJudgment`, `unknownUnit`, `missingEvidence` 중 하나를 지정하면 해당 단계에서 `MANUAL_REQUIRED`와 blocked를 기록하고 후속 행동을 중단한다.
+

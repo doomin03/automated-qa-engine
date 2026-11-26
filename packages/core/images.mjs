@@ -1,20 +1,20 @@
 import { Worker } from 'node:worker_threads';
 import { inspectPng } from './resources.mjs';
 import { QaError } from './errors.mjs';
-export async function comparePng(baseline, actual, { channelTolerance, crop, timeoutMs = 10000, signal = new AbortController().signal } = {}) {
+export async function comparePng(baseline, actual, { channelTolerance, crop, cropBoth = false, timeoutMs = 10000, signal = new AbortController().signal } = {}) {
     const b = inspectPng(baseline), a = inspectPng(actual);
     if (!b.colorSupported || !a.colorSupported)
         return { blocked: 'UNSUPPORTED_COLOR_PROFILE' };
     if (crop && (crop.x < 0 || crop.y < 0 || crop.width < 1 || crop.height < 1 || crop.x + crop.width > a.width || crop.y + crop.height > a.height))
         return { blocked: 'IMAGE_SIZE_MISMATCH' };
-    if (b.width !== (crop?.width || a.width) || b.height !== (crop?.height || a.height))
+    if (b.width !== (cropBoth ? a.width : (crop?.width || a.width)) || b.height !== (cropBoth ? a.height : (crop?.height || a.height)))
         return { blocked: 'IMAGE_SIZE_MISMATCH' };
     return new Promise((resolve, reject) => {
         if (signal.aborted) {
             reject(new QaError('CANCELLED', 'Image comparison cancelled', 'run'));
             return;
         }
-        const worker = new Worker(new URL('./image-worker.mjs', import.meta.url), { workerData: { baseline, actual, channelTolerance, crop }, resourceLimits: { maxOldGenerationSizeMb: 256 } });
+        const worker = new Worker(new URL('./image-worker.mjs', import.meta.url), { workerData: { baseline, actual, channelTolerance, crop, cropBoth }, resourceLimits: { maxOldGenerationSizeMb: 256 } });
         let done = false;
         const timer = setTimeout(() => finish(new QaError('TIMEOUT', 'Image comparison deadline exceeded', 'step')), timeoutMs);
         const abort = () => finish(new QaError('CANCELLED', 'Image comparison cancelled', 'run'));
