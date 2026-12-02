@@ -13,6 +13,8 @@ Node 24.18.0 / npm 11.16.0 / Playwright 1.64.1 / OpenSpec 1.14.2를 고정한다
 
 ## 입력과 출력
 
+웹 골든 검사는 독립적으로 촬영한 정상·변경 표본에 허용치를 적용해 검출 누락과 오탐을 점검한다. [시각 회귀 보정 도구와 재현 명령](visual-calibration.md)
+
 JSON/YAML/XML Blueprint를 권장한다. standalone Flow/TC는 --selectors FILE --target-manifest FILE로 실행 맥락을 지정한다. Suite는 cases에 파일 경로를 적고 parallelism=1로 순차 실행한다.
 run --json stdout은 JSONL events, 입력 오류는 단일 error JSON이다. 최종 run.finished의 resultPath는 해당 run 폴더 기준이다. exit: 0 성공, 1 테스트 실패, 2 입력 오류, 3 환경 오류, 4 차단, 5 취소.
 
