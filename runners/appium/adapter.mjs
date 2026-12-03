@@ -6,12 +6,16 @@ import { NativeElements } from './elements.mjs';
 import { performAction } from './actions.mjs';
 import { evaluateAssertion } from './assertions.mjs';
 import { pngBytes } from './png.mjs';
+import { observeNative } from './design.mjs';
 export class AppiumAdapter {
     #session;
     #containsSecrets = false;
     constructor(config) { this.#session = new NativeSession(config); }
     getCapabilities() { return { platforms: ['android', 'ios'], supportedActions: [...NATIVE_ACTIONS] }; }
-    startSession(target, options) { return this.#session.startSession(target, options); }
+    startSession(target, options) {
+        if (target.profile?.sensitive) this.#containsSecrets = true;
+        return this.#session.startSession(target, options);
+    }
     endSession() { return this.#session.endSession(); }
     #operations() {
         const request = this.#session.request.bind(this.#session);
@@ -19,7 +23,14 @@ export class AppiumAdapter {
         return { request, wait: elements.wait.bind(elements), markSecret: () => { this.#containsSecrets = true; }, abort: () => this.#session.abort(), platform: this.#session.platform };
     }
     performAction(node, context) { return performAction(this.#operations(), node, context); }
-    evaluateAssertion(node, context) { return evaluateAssertion(this.#operations(), node, context); }
+    evaluateAssertion(node, context) {
+        if (['assertImage','assertLayout'].includes(node.action)) {
+            const session = this.#session;
+            const elements = new NativeElements(session.request.bind(session), session.platform, () => session.closing);
+            return observeNative(session,elements,node,context,this.#containsSecrets);
+        }
+        return evaluateAssertion(this.#operations(), node, context);
+    }
     async captureEvidence(path, { containsSecrets = false, signal, timeoutMs = 2800 } = {}) {
         if (containsSecrets || this.#containsSecrets)
             return false;

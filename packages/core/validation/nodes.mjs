@@ -18,6 +18,10 @@ export function validateNodes(flow, selectors, target, references) {
             const reference = references.get(node.params.reference);
             ensure(reference, 'INVALID_FLOW', 'Missing design reference');
             ensure((node.action === 'assertImage' ? reference.images : reference.measurementRules).some(v => v.id === (node.params.image || node.params.rule)), 'INVALID_FLOW', 'Missing reference entry');
+            if (node.action === 'assertImage') {
+                const stability = reference.images.find(image => image.id === node.params.image).stability;
+                if (stability) ensure((stability.maxSamples - 1) * stability.intervalMs < (node.timeoutMs || 10000), 'INVALID_DOCUMENT', 'Capture intervals exceed step budget');
+            }
         }
         if (node.params?.valueRef)
             ensure(own(flow.variables, node.params.valueRef), 'INVALID_FLOW', 'Missing variable reference');

@@ -9,6 +9,8 @@ export class NativeSession {
     #transport;
     #sessionId;
     #platform;
+    #profile = {};
+    get profile() { return this.#profile; }
     #closing = false;
     #started = false;
     #cleanup;
@@ -38,6 +40,17 @@ export class NativeSession {
         if (!value || typeof value.sessionId !== 'string' || !value.sessionId || value.sessionId.length > 1024)
             throw protocolError('session');
         this.#sessionId = value.sessionId;
+        const observed = value.capabilities ?? {};
+        const version = observed.platformVersion ?? observed['appium:platformVersion'];
+        const rawRatio = observed.pixelRatio ?? observed['appium:pixelRatio'];
+        // UiAutomator2 also serializes the measured scale as a decimal string.
+        const ratio = typeof rawRatio === 'string' && /^\d+(?:\.\d+)?$/.test(rawRatio)
+            ? Number(rawRatio) : rawRatio;
+        this.#profile = Object.freeze({
+            platform: typeof observed.platformName === 'string' && ['android','ios'].includes(observed.platformName.toLowerCase()) ? observed.platformName.toLowerCase() : null,
+            osVersion: typeof version === 'string' && version.length <= 64 && /^[0-9]+(?:[._-][0-9A-Za-z]+){0,7}$/.test(version) ? version : null,
+            pixelRatio: typeof ratio === 'number' && ratio > 0 && ratio <= 16 ? ratio : null,
+        });
         if (this.#closing) {
             await this.#deleteSession();
             throw protocolError('session');

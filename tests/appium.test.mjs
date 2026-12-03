@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtemp, readFile, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { PNG as Raster } from 'pngjs';
+import { executeBlueprint, compileBlueprint, blueprintXml, parseSource } from '../packages/core/index.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -52,6 +55,62 @@ async function session(t,platform='android',override,config={}) {
   return {...f,adapter};
 }
 const code=expected=>error=>error.code===expected;
+
+for (const platform of ['android','ios']) test('native design protocol fixtures verify profile, image, rect, rotation and privacy on '+platform,async t=>{
+  let mismatch=false,rotating=false,orientationReads=0,missingIcon=false;
+  let pixelRatio=platform==='android'?'2.75':2;
+  const raster=new Raster({width:6,height:6});raster.data.fill(255);
+  const bytes=Raster.sync.write(raster);
+  raster.data[0]=0;
+  const changed=Raster.sync.write(raster);
+  const f=await fixture(t,record=>{
+    if(record.path==='/session')return {value:{sessionId:'qa-session',capabilities:{platformName:platform,platformVersion:'16',pixelRatio,udid:'never-report-this'}}};
+    if(record.path.endsWith('/orientation'))return {value:rotating && ++orientationReads%2===0?'LANDSCAPE':'PORTRAIT'};
+    if(record.path.endsWith('/window/rect'))return {value:{x:0,y:0,width:3,height:3}};
+    if(record.path.endsWith('/screenshot'))return {value:(missingIcon?changed:bytes).toString('base64')};
+    if(record.path.endsWith('/rect'))return {value:{x:0,y:1,width:mismatch?3:2,height:2}};
+  });
+  const dir=await mkdtemp(join(tmpdir(),'aqa-native-design-'));
+  await writeFile(join(dir,'screen.png'),bytes);
+  const profile={platform,osVersion:'16',orientation:'PORTRAIT',pixelRatio:Number(pixelRatio),widthPx:6,heightPx:6,screenId:'login',stateId:'empty',sensitive:false};
+  const b=blueprint(platform);
+  Object.assign(b,{schemaVersion:'qa.blueprint/v1',id:'native'});
+  Object.assign(b.target,{schemaVersion:'qa.target/v1',id:'target',environment:'test',profile});
+  Object.assign(b.selectors,{schemaVersion:'qa.selectors/v1',id:'selectors'});
+  b.references=[{schemaVersion:'qa.designReference/v1',id:'ref',profile,images:[{id:'screen',path:'screen.png',sha256:createHash('sha256').update(bytes).digest('hex'),region:'viewport',threshold:{maxDiffRatio:0,channelTolerance:0}}],
+    measurementRules:[{id:'width',selectorId:'input',unit:'driverUnit',metric:'bbox.width',expected:2,tolerance:0,source:{document:'fixture',sha256:'a'.repeat(64)}}]}];
+  const nodes=[{id:'start',type:'start'},{id:'image',...assertion('assertImage',{reference:'ref',image:'screen'})},{id:'layout',...assertion('assertLayout',{reference:'ref',rule:'width'})},{id:'end',type:'end'}];
+  b.flow={schemaVersion:'qa.flow/v1',id:'flow',entryNode:'start',nodes,edges:nodes.slice(1).map((n,i)=>({from:nodes[i].id,to:n.id}))};
+  assert.equal(compileBlueprint(b).blueprintSnapshotHash,compileBlueprint(parseSource(blueprintXml(b),'xml')).blueprintSnapshotHash);
+  const run=()=>executeBlueprint(b,{adapter:new AppiumAdapter({endpoint:f.endpoint,capabilities:caps(platform)}),reportDir:dir,referenceRoot:dir});
+  const normal=await run();assert.equal(normal.result.outcome,'passed');
+  const reports=await Promise.all(normal.result.artifacts.filter(a=>a.type==='check-report').map(a=>readFile(join(normal.reportDir,a.path),'utf8')));
+  assert(!reports.join('').includes('never-report-this'));assert.equal(JSON.parse(reports[1]).actual.value,2);
+  assert.equal(JSON.parse(reports[0]).artifactRefs.length,3);
+  missingIcon=true;
+  const different=await run();
+  assert.equal(different.result.outcome,'failed');assert(different.result.unvisitedNodes.includes('layout'));
+  missingIcon=false;
+  const selected=b.references[0].images[0];
+  const full={...selected};
+  const crop=new Raster({width:2,height:2});crop.data.fill(255);
+  const small=Raster.sync.write(crop);
+  await writeFile(join(dir,'roi.png'),small);
+  Object.assign(selected,{region:{x:2,y:2,width:2,height:2},path:'roi.png',sha256:createHash('sha256').update(small).digest('hex')});
+  assert.equal((await run()).result.outcome,'passed');
+  Object.assign(selected,full);
+  mismatch=true;assert.equal((await run()).result.outcome,'failed');mismatch=false;
+  rotating=true;assert.equal((await run()).result.outcome,'blocked');rotating=false;
+  for (const invalid of [null,'2.75px','0','17']) {
+    pixelRatio=invalid;
+    assert.equal((await run()).result.outcome,'blocked');
+  }
+  pixelRatio=profile.pixelRatio;
+  profile.sensitive=true;
+  const start=f.requests.length;
+  assert.equal((await run()).result.outcome,'blocked');
+  assert(!f.requests.slice(start).some(r=>r.path.endsWith('/screenshot')));
+});
 
 test('Appium config is explicit, platform-specific and does not connect on construction',async()=>{
   for(const endpoint of ['https://example.test','http://example.test','http://user:secret@localhost:4723','http://localhost:4723?secret=value','http://localhost:4723#secret','file:///tmp/appium']) {

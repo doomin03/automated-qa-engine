@@ -1,7 +1,7 @@
 {
   "status": "local-preview",
-  "artifact": "qa-contract-0.1.0-alpha.10.json",
-  "engineVersion": "0.1.0-alpha.10",
-  "contractVersion": "0.3.0-draft.2",
-  "sha256": "b99337961c1477549d9dd52b65f6ec888d47679f4735d3025435ee06881f93c1"
+  "artifact": "qa-contract-0.1.0-alpha.11.json",
+  "engineVersion": "0.1.0-alpha.11",
+  "contractVersion": "0.3.0-draft.3",
+  "sha256": "0ddf42f8ce480ccfce466c06223320d8a09b82261618c3958ecc73d9accbae8a"
 }

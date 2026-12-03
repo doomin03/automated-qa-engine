@@ -1,8 +1,8 @@
 {
-  "contractVersion": "0.3.0-draft.2",
+  "contractVersion": "0.3.0-draft.3",
   "status": "preview",
   "owner": "automated-qa-engine",
-  "engineVersion": "0.1.0-alpha.10",
+  "engineVersion": "0.1.0-alpha.11",
   "schemas": [
     "qa.flow/v1",
     "qa.testcase/v1",
@@ -42,7 +42,8 @@
     "mobileBack",
     "hideKeyboard",
     "captureText",
-    "captureValue"
+    "captureValue",
+    "manualReview"
   ],
   "outcomes": [
     "passed",
