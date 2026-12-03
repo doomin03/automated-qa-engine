@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 from PIL import Image
@@ -114,6 +115,23 @@ class CalibrationTests(unittest.TestCase):
     def test_tampered_evidence(self):
         path = self.r2 / "check-2.png"
         path.write_bytes(path.read_bytes() + b"x")
+        self.assertEqual(self.call()[0], 2)
+
+    def test_undecodable_capture_is_not_accepted_as_visual_evidence(self):
+        path = self.mut / "check-1.png"
+        original = path.read_bytes()
+        offset = original.index(b"IDAT") - 4
+        end = offset + 12 + int.from_bytes(original[offset:offset+4], "big")
+        empty_data = zlib.compress(b"")
+        chunk = b"IDAT" + empty_data
+        incomplete = (original[:offset] + len(empty_data).to_bytes(4, "big") + chunk
+                      + zlib.crc32(chunk).to_bytes(4, "big") + original[end:])
+        path.write_bytes(incomplete)
+        result = self.mut / "result.json"
+        run = json.loads(result.read_bytes())
+        entry = next(item for item in run["artifacts"] if item["path"] == path.name)
+        entry.update(size=len(incomplete), sha256=hashlib.sha256(incomplete).hexdigest())
+        result.write_text(json.dumps(run), encoding="utf-8")
         self.assertEqual(self.call()[0], 2)
 
     def test_blocked_session_and_nan(self):

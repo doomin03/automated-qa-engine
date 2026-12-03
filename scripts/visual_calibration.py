@@ -45,10 +45,12 @@ def read_png(data, mask=False):
     with Image.open(io.BytesIO(data), formats=["PNG"]) as image:
         require(image.width * image.height <= 16_777_216 and image.n_frames == 1,
                 "image exceeds format or pixel budget")
-        size = image.size
+        image.verify()
+    # PNG chunk integrity does not guarantee a complete, decodable pixel stream.
+    with Image.open(io.BytesIO(data), formats=["PNG"]) as image:
         if not mask:
-            image.verify()
-            return size
+            image.load()
+            return image.size
         rgba = image.convert("RGBA")
         colors = rgba.getcolors(2)
         require(colors and all(color in ((255, 0, 0, 255), (255, 255, 255, 255))
