@@ -6,6 +6,8 @@ context: |
   Keep OpenSpec structural headings and SHALL/MUST keywords in English.
   Product: reusable QA execution contracts, interpreter, adapters and CLI.
   Read docs/architecture/repository-audit.md and execution-contract-v0.1.md.
+  Device farm refactor (Checker design v3.7): read docs/architecture/farm-job-and-plugins.md and change qa-farm-job-plugins.
+  The system-wide source of truth is the Checker repo docs/README.md and docs/04-protocols.md.
   The counterpart is automated-qa-checker; engine owns all execution schemas.
   Current scope is P1 local runtime and AI-authored Blueprint input.
   ADR 001 selects Node ESM after a real Dart-to-Node browser spike.
